@@ -96,10 +96,10 @@
     {
       "id": "eye",
       "name": "London Eye",
-      "product": "The Banana Problem",
-      "line": "a quiet game about choosing",
-      "href": "/bananas/",
-      "bg": "#f4efe4",
+      "product": "Project 04",
+      "line": "next one is in the works",
+      "href": "/next/",
+      "bg": "#f4f2ee",
       "src": "/assets/lm/eye.webp",
       "box": [
         1806,
