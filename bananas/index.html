@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Banana Problem</title>
+<meta name="description" content="Four bananas, one a day, and every night they ripen. A small, quiet game about what we save and what we savour.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%23f4efe4%22/%3E%3Cpath d=%22M10 34 C20 52 44 54 56 22 C58 18 61 19 60 23 C52 54 22 58 8 38 Z%22 fill=%22%23e8c44a%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* Layout: one quiet column. A line of text above, the counter with the bananas in the middle, the day's note below.
+   Night is a slow dimming of the whole page. */
+:root {
+  --paper: #f4efe4; --ink: #2b2722; --muted: #7a7166; --rule: #ddd4c4; --counter: #e9e0cf; --accent: #9a6b2f;
+  --night: #1d1c22;
+  --display: "Newsreader", Georgia, serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@view-transition { navigation: auto; }
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body { background: var(--paper); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.6;
+  transition: background 1.4s ease, color 1.4s ease; }
+@media (prefers-reduced-motion: no-preference) {
+  body { animation: enter 0.8s cubic-bezier(.16,1,.3,1) both; }
+  @keyframes enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+}
+body.dark { background: var(--night); color: #d9d3c7; }
+a { color: inherit; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
+
+.wrap { max-width: 860px; margin: 0 auto; padding: 22px 20px 64px; display: grid; gap: 28px; }
+nav { display: flex; justify-content: space-between; align-items: baseline; font-family: var(--mono); font-size: 12px; letter-spacing: 0.06em; color: var(--muted); }
+nav a { text-decoration: none; } nav a:hover { text-decoration: underline; text-underline-offset: 3px; }
+body.dark nav { color: #8d877c; }
+
+header { text-align: center; display: grid; gap: 6px; margin-top: 18px; }
+.eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+h1 { font-family: var(--display); font-weight: 400; font-size: clamp(34px, 6vw, 54px); line-height: 1.05; margin: 0; letter-spacing: -0.01em; }
+.lede { font-family: var(--display); font-size: clamp(18px, 2.2vw, 21px); color: var(--muted); max-width: 46ch; margin: 6px auto 0; text-wrap: balance; }
+body.dark .lede, body.dark .eyebrow { color: #8d877c; }
+
+/* status row */
+.status { display: flex; justify-content: center; gap: 28px; font-family: var(--mono); font-size: 12.5px; letter-spacing: 0.05em; color: var(--muted); min-height: 20px; }
+.status b { color: var(--ink); font-weight: 400; }
+body.dark .status b { color: #e9e2d4; }
+
+/* counter */
+.counter { position: relative; min-height: 210px; display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 18px 22px;
+  padding: 26px 18px 30px; border-radius: 22px; background: var(--counter); box-shadow: inset 0 -10px 0 rgba(0,0,0,0.04); transition: background 1.4s ease; }
+body.dark .counter { background: #2a2930; }
+.banana { position: relative; width: 168px; display: grid; justify-items: center; gap: 6px; background: none; border: 0; padding: 8px 4px; cursor: pointer;
+  border-radius: 14px; transition: transform 0.45s cubic-bezier(.34,1.4,.64,1), opacity 0.6s ease; }
+.banana:hover, .banana:focus-visible { transform: translateY(-6px) rotate(-2deg); }
+.banana svg { width: 150px; height: 97px; overflow: visible; filter: drop-shadow(0 6px 6px rgba(60,40,10,0.15)); }
+.banana .peel { transition: fill 1.6s ease; }
+.banana .spot { transition: opacity 1.6s ease; }
+.banana .name { font-size: 13px; color: var(--muted); }
+.banana .taste { font-family: var(--mono); font-size: 11px; color: var(--muted); opacity: 0.75; }
+body.dark .banana .name, body.dark .banana .taste { color: #8d877c; }
+.banana.new { animation: arrive 0.9s cubic-bezier(.16,1,.3,1) both; }
+@keyframes arrive { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: none; } }
+.banana.eaten { opacity: 0; transform: translateY(-24px) scale(0.85); pointer-events: none; }
+.banana.gone { opacity: 0; transform: translateY(14px) scale(0.92); pointer-events: none; transition-duration: 1.2s; }
+.counter.locked .banana { cursor: default; }
+.counter.locked .banana:hover { transform: none; }
+.empty { align-self: center; font-family: var(--display); font-style: italic; color: var(--muted); }
+
+/* note under the counter */
+.note { text-align: center; font-family: var(--display); font-size: 20px; min-height: 64px; max-width: 52ch; margin: 0 auto; text-wrap: balance; transition: opacity 0.5s ease; }
+.note small { display: block; font-family: var(--body); font-size: 13.5px; color: var(--muted); margin-top: 4px; }
+body.dark .note small { color: #8d877c; }
+
+/* panels between rounds */
+.panel { max-width: 560px; margin: 0 auto; text-align: center; display: grid; gap: 16px; }
+.panel h2 { font-family: var(--display); font-weight: 400; font-size: 30px; margin: 0; }
+.panel p { margin: 0; font-family: var(--display); font-size: 19px; line-height: 1.5; color: var(--ink); text-wrap: pretty; }
+.panel .quiet { color: var(--muted); font-size: 17px; }
+.scores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 6px 0; }
+.score { padding: 14px 8px; border-radius: 14px; background: var(--counter); display: grid; gap: 2px; }
+.score .v { font-family: var(--display); font-size: 30px; line-height: 1; font-variant-numeric: tabular-nums; }
+.score .k { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.score.you { background: #f3dd94; }
+.btn { justify-self: center; border: 1px solid var(--ink); background: none; padding: 10px 22px; border-radius: 999px; cursor: pointer;
+  font-family: var(--mono); font-size: 12.5px; letter-spacing: 0.08em; text-transform: uppercase; transition: background 0.3s ease, color 0.3s ease; }
+.btn:hover { background: var(--ink); color: var(--paper); }
+.stages { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+.hidden { display: none !important; }
+
+footer { text-align: center; font-family: var(--mono); font-size: 11.5px; color: var(--muted); letter-spacing: 0.05em; }
+
+@media (max-width: 560px) {
+  .banana { width: 132px; } .banana svg { width: 118px; height: 76px; }
+  .scores { gap: 6px; } .score .v { font-size: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav><a href="/">← Home</a><span>London Eye · Project 04</span></nav>
+
+  <header>
+    <span class="eyebrow" id="eyebrow">A small game about choosing</span>
+    <h1>The Banana Problem</h1>
+    <p class="lede" id="lede">One banana a day. Every night, all of them ripen a little more.</p>
+  </header>
+
+  <!-- intro and round panels -->
+  <section class="panel" id="panel" aria-live="polite"></section>
+
+  <!-- the game -->
+  <section id="game" class="hidden" aria-label="Your counter">
+    <div class="status" aria-live="polite"><span>Round <b id="r">1</b> of 3</span><span>Day <b id="d">1</b> of <b id="dn">4</b></span><span>Enjoyment <b id="sc">0</b></span></div>
+    <div class="counter" id="counter" style="margin-top:18px"></div>
+    <p class="note" id="note" aria-live="polite" style="margin-top:22px"></p>
+  </section>
+
+  <footer>Every banana ripens one step a night · Ripe 10 · Speckled 7 · Browning 4 · Almost black 1 · Green 3</footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var T = function (ms) { return reduce ? 30 : ms; };
+
+  // stages: 0 green, 1 ripe, 2 speckled, 3 browning, 4 almost black, 5 gone
+  var STAGE = [
+    { name: "Green",        taste: 3,  peel: "#a9c25f", spots: 0,  line: "Firm and a little chalky. It would have been better tomorrow." },
+    { name: "Ripe",         taste: 10, peel: "#efcd4b", spots: 0,  line: "Perfect. Sweet, firm, exactly right." },
+    { name: "Speckled",     taste: 7,  peel: "#e6bf47", spots: 6,  line: "Sweet and soft. Still a good one." },
+    { name: "Browning",     taste: 4,  peel: "#c9963f", spots: 14, line: "Mushy, mostly sugar. You ate it so it would not go to waste." },
+    { name: "Almost black", taste: 1,  peel: "#4a3a2a", spots: 22, line: "Edible, technically. You saved it, but you did not enjoy it." }
+  ];
+
+  var ROUNDS = [
+    { title: "One. Four bananas.",
+      intro: "Four bananas sit on the counter, each a little further along than the last. You can eat one today. Tonight, every one of them will ripen a step.",
+      days: 4, start: [4, 3, 2, 1], arrive: {} },
+    { title: "Two. More keeps coming.",
+      intro: "Life rarely hands you a fixed bunch. This time, fresh bananas arrive every other morning while the old ones keep fading.",
+      days: 6, start: [3, 2, 1], arrive: { 1: [0], 3: [1], 5: [0] } },
+    { title: "Three. More than you can eat.",
+      intro: "Now it arrives faster than you can keep up. Something will be lost whatever you do. The only question is what you choose to lose.",
+      days: 6, start: [4, 2, 1, 0], arrive: { 1: [1, 0], 3: [2, 1], 4: [0] } }
+  ];
+
+  // ---------- scoring helpers: best possible and the "rescue first" habit ----------
+  function ripen(arr) { return arr.map(function (s) { return s + 1; }).filter(function (s) { return s < 5; }); }
+  function best(round) {
+    var memo = {};
+    function go(day, stages) {
+      if (day >= round.days) return 0;
+      var s = stages.concat(round.arrive[day] || []);
+      var key = day + "|" + s.slice().sort().join(",");
+      if (key in memo) return memo[key];
+      var v;
+      if (!s.length) v = go(day + 1, []);
+      else {
+        v = 0;
+        for (var i = 0; i < s.length; i++) {
+          var rest = s.slice(0, i).concat(s.slice(i + 1));
+          v = Math.max(v, STAGE[s[i]].taste + go(day + 1, ripen(rest)));
+        }
+      }
+      return (memo[key] = v);
+    }
+    return go(0, round.start.slice());
+  }
+  function rescueFirst(round) {
+    var s = round.start.slice(), total = 0;
+    for (var day = 0; day < round.days; day++) {
+      s = s.concat(round.arrive[day] || []);
+      if (s.length) {
+        var i = s.indexOf(Math.max.apply(null, s));
+        total += STAGE[s[i]].taste; s.splice(i, 1);
+      }
+      s = ripen(s);
+    }
+    return total;
+  }
+
+  // ---------- drawing ----------
+  var BODY = "M5 28 C14 60 78 68 113 22 C117 17 122 18 120 26 C104 74 22 78 3 36 Z";
+  var uid = 0;
+  function bananaSVG(seed) {
+    var spots = "", r = seed * 9301 + 49297;
+    function rnd() { r = (r * 9301 + 49297) % 233280; return r / 233280; }
+    for (var k = 0; k < 22; k++) {
+      var t = 0.12 + rnd() * 0.76;
+      var x = 8 + t * 104, y = 42 + Math.sin(Math.PI * t) * 12 - t * 16 + (rnd() - 0.5) * 14;
+      spots += '<ellipse class="spot" data-k="' + k + '" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" rx="' + (1 + rnd() * 2.2).toFixed(1) +
+        '" ry="' + (0.8 + rnd() * 1.4).toFixed(1) + '" fill="#4a3424" opacity="0"/>';
+    }
+    return '<svg viewBox="0 0 124 80" aria-hidden="true"><path class="peel" d="' + BODY + '"/>' +
+      '<path d="M9 36 C30 62 82 62 114 27" fill="none" stroke="rgba(255,255,255,0.32)" stroke-width="3" stroke-linecap="round"/><path d="M6 33 C20 68 80 72 116 26" fill="none" stroke="rgba(80,50,10,0.18)" stroke-width="2.5"/>' +
+      spots + '<path d="M110 26 L117 13 L121 15 L116 28 Z" fill="#5a4630"/><circle cx="5" cy="38" r="2.4" fill="#3b2d1f"/></svg>';
+  }
+  function paint(el, stage) {
+    var st = STAGE[Math.min(stage, 4)];
+    el.querySelector(".peel").setAttribute("fill", st.peel);
+    el.querySelectorAll(".spot").forEach(function (sp) { sp.setAttribute("opacity", +sp.getAttribute("data-k") < st.spots ? (stage >= 4 ? 0.9 : 0.75) : 0); });
+    el.querySelector(".name").textContent = st.name;
+    el.querySelector(".taste").textContent = "tastes " + st.taste;
+    el.setAttribute("aria-label", "Eat the " + st.name.toLowerCase() + " banana, tastes " + st.taste + " out of 10");
+  }
+
+  // ---------- game state ----------
+  var $ = function (id) { return document.getElementById(id); };
+  var counter = $("counter"), note = $("note"), panel = $("panel"), game = $("game");
+  var ri = 0, day = 0, score = 0, bananas = [], totals = [], picks = { rescue: 0, savour: 0, choices: 0 }, busy = false;
+
+  function setPanel(html) { panel.innerHTML = html; panel.classList.remove("hidden"); game.classList.add("hidden"); }
+  function showGame() { panel.classList.add("hidden"); game.classList.remove("hidden"); }
+
+  function intro() {
+    setPanel('<p>Imagine four bananas on your counter. One is almost black. One is browning. One is just starting to speckle. One is perfect.</p>' +
+      '<p>You can only eat one a day, and every night all of them ripen a little more.</p>' +
+      '<p class="quiet">There are three rounds. Each one changes a little. Play the way you actually would.</p>' +
+      '<button class="btn" id="go">Begin</button>');
+    $("go").onclick = function () { startRound(0); };
+  }
+
+  function startRound(i) {
+    ri = i; day = 0; score = 0; bananas = [];
+    var R = ROUNDS[i];
+    setPanel('<span class="eyebrow">Round ' + (i + 1) + ' of 3</span><h2>' + R.title + '</h2><p>' + R.intro + '</p><button class="btn" id="go">Start the round</button>');
+    $("go").onclick = function () {
+      showGame(); $("r").textContent = i + 1; $("dn").textContent = R.days;
+      counter.innerHTML = "";
+      R.start.forEach(function (s) { addBanana(s, false); });
+      morning(false);
+    };
+  }
+
+  function addBanana(stage, isNew) {
+    var b = { id: ++uid, stage: stage };
+    var el = document.createElement("button");
+    el.type = "button"; el.className = "banana" + (isNew ? " new" : "");
+    el.innerHTML = bananaSVG(b.id * 7 + 3) + '<span class="name"></span><span class="taste"></span>';
+    paint(el, stage);
+    el.onclick = function () { eat(b); };
+    b.el = el; bananas.push(b);
+    counter.querySelector(".empty") && counter.querySelector(".empty").remove();
+    counter.appendChild(el);
+  }
+
+  function morning(withArrivals, lost) {
+    var R = ROUNDS[ri];
+    $("d").textContent = day + 1; $("sc").textContent = score;
+    var arrivals = withArrivals ? (R.arrive[day] || []) : (day === 0 ? (R.arrive[0] || []) : []);
+    arrivals.forEach(function (s) { addBanana(s, true); });
+    counter.classList.remove("locked"); busy = false;
+    if (!bananas.length) {
+      counter.innerHTML = '<span class="empty">The counter is empty.</span>';
+      note.innerHTML = "Nothing to eat today.";
+      setTimeout(night, T(1600));
+      return;
+    }
+    var lostLine = lost ? (lost > 1 ? lost + " bananas were past saving by morning. " : "One banana was past saving by morning. ") : "";
+    var arriveLine = arrivals.length ? (arrivals.length > 1 ? "A few fresh ones arrived. " : "A fresh one arrived. ") : "";
+    note.innerHTML = (lostLine || arriveLine) ? (lostLine + arriveLine).trim() + "<small>Which one will you eat today?</small>"
+      : (day === 0 ? "Which one will you eat today?" : "Morning. Which one today?");
+  }
+
+  function eat(b) {
+    if (busy) return; busy = true; counter.classList.add("locked");
+    var st = STAGE[b.stage], stages = bananas.map(function (x) { return x.stage; });
+    var tastiest = Math.max.apply(null, stages.map(function (s) { return STAGE[s].taste; }));
+    var ripest = Math.max.apply(null, stages);
+    picks.choices++;
+    if (stages.length > 1 && b.stage === ripest && st.taste < tastiest) picks.rescue++;
+    else if (st.taste === tastiest) picks.savour++;
+    score += st.taste; $("sc").textContent = score;
+    b.el.classList.add("eaten");
+    bananas.splice(bananas.indexOf(b), 1);
+    note.innerHTML = "+" + st.taste + " <small>" + st.line + "</small>";
+    setTimeout(function () { b.el.remove(); night(); }, T(1700));
+  }
+
+  function night() {
+    var R = ROUNDS[ri];
+    document.body.classList.add("dark");
+    note.innerHTML = "Night falls.<small>Everything on the counter ripens a little.</small>";
+    setTimeout(function () {
+      var lost = 0;
+      bananas.slice().forEach(function (b) {
+        b.stage += 1;
+        if (b.stage >= 5) {
+          lost++; b.el.classList.add("gone");
+          bananas.splice(bananas.indexOf(b), 1);
+          setTimeout(function () { b.el.remove(); }, T(1200));
+        } else paint(b.el, b.stage);
+      });
+      setTimeout(function () {
+        document.body.classList.remove("dark");
+        day += 1;
+        if (day >= R.days) { endRound(); return; }
+        morning(true, lost);
+      }, T(1500));
+    }, T(1300));
+  }
+
+  function endRound() {
+    var R = ROUNDS[ri], b = best(R), h = rescueFirst(R);
+    totals.push({ you: score, best: b, habit: h });
+    var verdict = score >= b ? "You found the best possible week." :
+      score <= h ? "You did what most of us do. Each day you rescued the one that was fading, and each day it was the worst one you had." :
+      "You let some things go, and the week tasted better for it.";
+    var next = ri < ROUNDS.length - 1;
+    setPanel('<span class="eyebrow">End of round ' + (ri + 1) + '</span><h2>' + score + ' enjoyment</h2>' +
+      '<div class="scores"><div class="score you"><span class="v">' + score + '</span><span class="k">You</span></div>' +
+      '<div class="score"><span class="v">' + h + '</span><span class="k">Rescue first</span></div>' +
+      '<div class="score"><span class="v">' + b + '</span><span class="k">Best possible</span></div></div>' +
+      '<p>' + verdict + '</p>' +
+      '<p class="quiet">"Rescue first" always eats the banana closest to spoiling. It wastes nothing and enjoys very little.</p>' +
+      '<button class="btn" id="go">' + (next ? "Next round" : "See what it means") + '</button>');
+    $("go").onclick = function () { next ? startRound(ri + 1) : finale(); };
+  }
+
+  function finale() {
+    var you = 0, b = 0, h = 0;
+    totals.forEach(function (t) { you += t.you; b += t.best; h += t.habit; });
+    var style = picks.rescue > picks.savour
+      ? ["The Rescuer", "You kept reaching for whatever was about to be lost. It feels responsible. It also means every day is spent on the weakest thing you have."]
+      : picks.savour > picks.rescue
+        ? ["The Savourer", "You kept choosing what was best right now and let the rest go. You wasted more and enjoyed more."]
+        : ["Somewhere in between", "Sometimes you rescued, sometimes you savoured. Most of us live right here."];
+    setPanel('<span class="eyebrow">Three rounds</span><h2>' + style[0] + '</h2>' +
+      '<div class="scores"><div class="score you"><span class="v">' + you + '</span><span class="k">You</span></div>' +
+      '<div class="score"><span class="v">' + h + '</span><span class="k">Rescue first</span></div>' +
+      '<div class="score"><span class="v">' + b + '</span><span class="k">Best possible</span></div></div>' +
+      '<p>' + style[1] + '</p>' +
+      '<p>The bananas are not really about bananas. The same choice shows up with time, attention and plans. If we always spend today on what is fading, today never gets our best.</p>' +
+      '<p class="quiet">Sometimes the kindest thing you can do for your week is to let one go.</p>' +
+      '<button class="btn" id="go">Play again</button>');
+    $("go").onclick = function () { totals = []; picks = { rescue: 0, savour: 0, choices: 0 }; startRound(0); };
+  }
+
+  intro();
+})();
+</script>
+</body>
+</html>
